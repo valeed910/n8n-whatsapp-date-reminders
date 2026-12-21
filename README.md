@@ -21,9 +21,19 @@ Schedule Trigger (hourly) -> Apps Script GET (read sheet) -> Code (find due memb
 
 ## Sheet columns
 
-`Member Names | Whatsapp Number | Joining Date | Expiry Date | Reminder Sent`
+| A | B | C | D | E |
+|---|---|---|---|---|
+| Member Names | Whatsapp Number | Joining Date | Expiry Date | Reminder Sent |
 
-Dates are DD/MM/YYYY (set the Sheet locale accordingly). Phone numbers are 10 digits (91 is added automatically).
+- **Header names must match exactly** (the Code node and `Code.gs` read them). Rename them only if you also edit the code.
+- **Reminder Sent must stay in column E** (`Code.gs` writes there). Leave it empty; the workflow fills it.
+- **Expiry Date (column D)** is display-only. Put this formula in D2 and drag it down:
+  ```
+  =IF(C2="","",EDATE(C2,MAX(1,IFERROR(DATEDIF(C2,TODAY(),"M")+IF(EDATE(C2,DATEDIF(C2,TODAY(),"M"))<TODAY(),1,0),1))))
+  ```
+  The reminder logic itself uses only Joining Date.
+- Dates are DD/MM/YYYY (set the Sheet locale accordingly). Phone numbers are 10 digits (91 is added automatically).
+- Delete a member's row to stop their reminders.
 
 ## Setup
 
