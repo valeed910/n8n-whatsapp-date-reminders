@@ -2,6 +2,8 @@
 
 Automatic WhatsApp reminders for recurring dates (membership fees, renewals, appointments), driven by a Google Sheet. No manual follow-ups: add a row, reminders go out on their own.
 
+![Workflow](workflow.png)
+
 ## How it works
 
 Schedule Trigger (hourly) -> Apps Script GET (read sheet) -> Code (find due members) -> WAHA (send WhatsApp) -> Apps Script POST (mark as reminded)
