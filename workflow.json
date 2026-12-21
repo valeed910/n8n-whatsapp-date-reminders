@@ -1,0 +1,171 @@
+{
+  "name": "My workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -608,
+        -160
+      ],
+      "id": "131ff599-efae-4a0b-abe7-a031ec5cb9e3",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.all();\n\n// Apps Script ka response: {success, members: [...]}\nlet members = [];\nfor (const item of input) {\n  if (Array.isArray(item.json.members)) {\n    members = members.concat(item.json.members);\n  }\n}\n\n// Aaj ki date India time mein (time hata ke)\nconst now = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));\nconst today = new Date(now.getFullYear(), now.getMonth(), now.getDate());\n\n// Joining date mein m mahine jodo (month-end par safe, jaise 31 Jan + 1 = 28 Feb)\nfunction addMonths(d, m) {\n  const y = d.getFullYear();\n  const mo = d.getMonth() + m;\n  const lastDay = new Date(y, mo + 1, 0).getDate();\n  return new Date(y, mo, Math.min(d.getDate(), lastDay));\n}\n\nfunction fmt(d) {\n  const dd = String(d.getDate()).padStart(2, '0');\n  const mm = String(d.getMonth() + 1).padStart(2, '0');\n  return dd + '/' + mm + '/' + d.getFullYear();\n}\n\nconst result = [];\n\nfor (const row of members) {\n  // Joining Date DD/MM/YYYY\n  const parts = String(row['Joining Date'] || '').split('/');\n  if (parts.length !== 3) continue;\n  const joining = new Date(Number(parts[2]), Number(parts[1]) - 1, Number(parts[0]));\n  if (isNaN(joining)) continue;\n\n  // Sabse latest mahina dhundo jiska reminder (expiry + 1 din) aa chuka hai\n  let k = 0;\n  for (let i = 1; i <= 600; i++) {\n    const reminderDate = addMonths(joining, i);\n    reminderDate.setDate(reminderDate.getDate() + 1);\n    if (reminderDate <= today) k = i;\n    else break;\n  }\n  if (k === 0) continue; // abhi pehla reminder due nahi\n\n  const expiryStr = fmt(addMonths(joining, k));\n\n  // Is mahine ka reminder pehle hi gaya ho to skip\n  if (String(row['Reminder Sent'] || '').trim() === expiryStr) continue;\n\n  let phone = String(row['Whatsapp Number']).replace(/\\D/g, '');\n  if (phone.length === 10) phone = '91' + phone;\n\n  result.push({\n    json: {\n      row_number: row.rowNumber,\n      name: row['Member Names'],\n      phone: phone,\n      expiryDate: expiryStr,\n    },\n  });\n}\n\nreturn result;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        -128
+      ],
+      "id": "04bb6adb-e489-4c57-91a2-6675e05efe03",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:3000/api/sendText",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"session\": \"default\",\n  \"chatId\": \"{{ $json.phone }}@c.us\",\n  \"text\": \"Hello {{ $json.name }}, aapki membership {{ $json.expiryDate }} ko expire ho gayi hai. Kripya renewal ke liye sampark karein. Dhanyavaad!\"\n}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 5000
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        -384
+      ],
+      "id": "5634017a-368c-4e58-8eda-d842b7e3a13a",
+      "name": "HTTP Request",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": ""
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec",
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "{\n  \"token\": \"YOUR_API_TOKEN\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -256,
+        -416
+      ],
+      "id": "c7a813a9-497a-4ea8-a63a-6ac6b21a37ca",
+      "name": "HTTP Request1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"token\": \"YOUR_API_TOKEN\",\n  \"action\": \"markSent\",\n  \"rowNumber\": {{ $('Code in JavaScript').item.json.row_number }},\n  \"value\": \"{{ $('Code in JavaScript').item.json.expiryDate }}\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        480,
+        -160
+      ],
+      "id": "cb88837d-6c6a-406c-b497-fa3285df8b85",
+      "name": "HTTP Request2"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request2": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": ""
+  },
+  "nodeGroups": [],
+  "id": "",
+  "tags": []
+}
