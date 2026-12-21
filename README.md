@@ -1,1 +1,47 @@
-# n8n-whatsapp-date-reminders
+# n8n WhatsApp Date Reminders
+
+Automatic WhatsApp reminders for recurring dates (membership fees, renewals, appointments), driven by a Google Sheet. No manual follow-ups: add a row, reminders go out on their own.
+
+## How it works
+
+Schedule Trigger (hourly) -> Apps Script GET (read sheet) -> Code (find due members) -> WAHA (send WhatsApp) -> Apps Script POST (mark as reminded)
+
+- Each row has a start date. Due date repeats every month (start + 1 month, + 2 months, ...).
+- The reminder goes out the day after each due date.
+- If the machine was off for days, only the latest due reminder is sent (no flood of old ones).
+- The "Reminder Sent" column stores the due date already reminded, so nobody gets the same reminder twice.
+- Messages are sent 1 per 5 seconds to reduce WhatsApp ban risk.
+
+## Tech stack
+
+- [n8n](https://n8n.io) for the workflow
+- Google Sheets as the database
+- Google Apps Script web app as a token-protected bridge (no Google OAuth setup in n8n)
+- [WAHA](https://waha.devlike.pro) (Docker) for sending WhatsApp messages
+
+## Sheet columns
+
+`Member Names | Whatsapp Number | Joining Date | Expiry Date | Reminder Sent`
+
+Dates are DD/MM/YYYY (set the Sheet locale accordingly). Phone numbers are 10 digits (91 is added automatically).
+
+## Setup
+
+1. **Sheet:** create the sheet with the columns above.
+2. **Apps Script:** Extensions -> Apps Script, paste `Code.gs`, set your own `API_TOKEN`, then Deploy -> New deployment -> Web app (Execute as: Me, Access: Anyone). Copy the web app URL.
+3. **WAHA:**
+   ```bash
+   docker run -d --name waha -p 3000:3000 --restart unless-stopped -v waha_sessions:/app/.sessions devlikeapro/waha
+   ```
+   Open http://localhost:3000, start a session named `default`, scan the QR with the sending number.
+4. **n8n:** import `workflow.json`.
+5. In the workflow replace `YOUR_DEPLOYMENT_ID` and `YOUR_API_TOKEN` (both Apps Script nodes), and create a Header Auth credential (`X-Api-Key`) for the WAHA node.
+6. Test with one row using your own number, then publish the workflow.
+
+## Customize
+
+Edit the message text in the WAHA node, and the repeat logic in the Code node.
+
+## Warning
+
+WAHA is unofficial. Using it can get a WhatsApp number banned. Use a separate number and keep message volume low. Never commit real tokens or deployment URLs.
