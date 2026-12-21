@@ -26,9 +26,7 @@ Schedule Trigger (hourly) -> Apps Script GET (read sheet) -> Code (find due memb
 Dates are DD/MM/YYYY (set the Sheet locale accordingly). Phone numbers are 10 digits (91 is added automatically).
 
 ## Setup
-## Docker Compose (optional, untested)
 
-`docker-compose.yml` starts n8n and WAHA together. It has not been tested yet, so treat it as a starting point. Copy `.env.example` to `.env`, set your own `WAHA_API_KEY`, then run `docker compose up -d`. When using compose, change the WAHA node URL to `http://waha:3000/api/sendText` and send the key in the `X-Api-Key` header.
 1. **Sheet:** create the sheet with the columns above.
 2. **Apps Script:** Extensions -> Apps Script, paste `Code.gs`, set your own `API_TOKEN`, then Deploy -> New deployment -> Web app (Execute as: Me, Access: Anyone). Copy the web app URL.
 3. **WAHA:**
@@ -39,6 +37,10 @@ Dates are DD/MM/YYYY (set the Sheet locale accordingly). Phone numbers are 10 di
 4. **n8n:** import `workflow.json`.
 5. In the workflow replace `YOUR_DEPLOYMENT_ID` and `YOUR_API_TOKEN` (both Apps Script nodes), and create a Header Auth credential (`X-Api-Key`) for the WAHA node.
 6. Test with one row using your own number, then publish the workflow.
+
+## Docker Compose (optional, untested)
+
+`docker-compose.yml` starts n8n and WAHA together. It has not been tested yet, so treat it as a starting point. Copy `.env.example` to `.env`, set your own `WAHA_API_KEY`, then run `docker compose up -d`. When using compose, change the WAHA node URL to `http://waha:3000/api/sendText` and send the key in the `X-Api-Key` header.
 
 ## Customize
 
